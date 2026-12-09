@@ -3,8 +3,6 @@ arch=noarch
 essential=yes
 depend=lunarix-busybox
 config=etc/inittab
-
-
 config=etc/profile
 config=etc/securetty
 config=etc/init.d/rcS

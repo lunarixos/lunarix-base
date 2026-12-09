@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source=$1
+stage=$2
+
+stage_path() {
+    rsync -aR -- "$source/./$1" "$stage/"
+}
+
+for path in init.d/rcS inittab os-release profile securetty; do
+    stage_path "etc/$path"
+done

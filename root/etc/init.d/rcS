@@ -12,6 +12,11 @@ fi
 if ! /usr/bin/pkgr recover; then
     echo 'Lunarix could not recover the package transaction.' >&2
 fi
+# The x86-64 ABI fixes the loader path used by upstream glibc applications.
+loader=/lib64/ld-linux-x86-64.so.2
+if [ "$(uname -m)" = x86_64 ] && [ ! -e "$loader" ] && [ ! -L "$loader" ]; then
+    mkdir -p /lib64 && ln -s /usr/lib/lunarix/runtime/ld-linux-x86-64.so.2 "$loader"
+fi
 hostname -F /etc/hostname
 if [ -r /etc/vconsole.conf ]; then
     # shellcheck source=/dev/null

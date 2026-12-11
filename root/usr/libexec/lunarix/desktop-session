@@ -46,6 +46,9 @@ if [ ! -S /run/udev/control ]; then
 fi
 /usr/bin/udevadm trigger --subsystem-match=input --action=add
 /usr/bin/udevadm trigger --subsystem-match=drm --action=add
+if [ -r /usr/lib/udev/rules.d/78-sound-card.rules ]; then
+    /usr/bin/udevadm trigger --subsystem-match=sound --action=add
+fi
 /usr/bin/udevadm settle --timeout=10
 
 if [ ! -S /run/seatd.sock ]; then

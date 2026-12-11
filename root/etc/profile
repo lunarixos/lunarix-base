@@ -3,3 +3,14 @@ if [ -r /etc/locale.conf ]; then
     . /etc/locale.conf
     export LANG
 fi
+
+if [ -r /etc/lunarix/desktop-user ]; then
+    if IFS= read -r lunarix_desktop_user < /etc/lunarix/desktop-user &&
+        [ "$lunarix_desktop_user" = "$(id -un)" ]; then
+        lunarix_runtime_dir="/run/user/$(id -u)"
+        if [ -d "$lunarix_runtime_dir" ]; then
+            export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-$lunarix_runtime_dir}"
+        fi
+    fi
+    unset lunarix_desktop_user lunarix_runtime_dir
+fi

@@ -11,3 +11,7 @@ stage_path() {
 for path in init.d/rcS inittab os-release profile securetty; do
     stage_path "etc/$path"
 done
+
+if [[ "${5:-}" != --legacy ]]; then
+    stage_path usr/libexec/lunarix/desktop-session
+fi

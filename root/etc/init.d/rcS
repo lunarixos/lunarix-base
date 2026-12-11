@@ -33,6 +33,6 @@ for list in /etc/modules-load.d/*.conf; do
         modprobe "$module" || echo "Lunarix could not load $module. Check dmesg." >&2
     done < "$list"
 done
-if [ -r /etc/lunarix/desktop-user ]; then
-    /usr/libexec/lunarix/desktop-session || echo 'Lunarix desktop startup failed.' >&2
+if [ -x /usr/libexec/lunarix/desktop-session ]; then
+    /usr/libexec/lunarix/desktop-session || echo "Desktop services failed to start." >&2
 fi

@@ -8,6 +8,11 @@ fail() {
 }
 
 [ "$(id -u)" -eq 0 ] || fail 'Run this command as root.'
+# The x86-64 ABI fixes the loader path used by upstream glibc applications.
+loader=/lib64/ld-linux-x86-64.so.2
+if [ "$(uname -m)" = x86_64 ] && [ ! -e "$loader" ] && [ ! -L "$loader" ]; then
+    mkdir -p /lib64 && ln -s /usr/lib/lunarix/runtime/ld-linux-x86-64.so.2 "$loader"
+fi
 settings=/etc/lunarix/desktop-user
 if [ -r "$settings" ]; then
     IFS= read -r user < "$settings"
@@ -38,6 +43,10 @@ fi
 install -d -m 0755 /var/log /run/udev/rules.d
 printf 'SUBSYSTEM=="drm", KERNEL=="renderD*", OWNER="%s", MODE="0660"\n' "$uid" \
     > /run/udev/rules.d/99-local-render.rules
+if [ -r /usr/lib/udev/rules.d/81-audio-drivers.rules ]; then
+    printf 'SUBSYSTEM=="sound", OWNER="%s", MODE="0660"\n' "$uid" \
+        > /run/udev/rules.d/99-local-sound.rules
+fi
 install -d -m 1777 /dev/shm
 if ! mountpoint -q /dev/shm; then
     mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /dev/shm
@@ -50,6 +59,10 @@ else
 fi
 /usr/bin/udevadm trigger --subsystem-match=input --action=add
 /usr/bin/udevadm trigger --subsystem-match=drm --action=add
+if [ -r /usr/lib/udev/rules.d/81-audio-drivers.rules ]; then
+    /usr/bin/udevadm trigger --subsystem-match=pci --attr-match=class=0x040300 --action=add
+    /usr/bin/udevadm trigger --subsystem-match=usb --attr-match=bInterfaceClass=01 --action=add
+fi
 if [ -r /usr/lib/udev/rules.d/78-sound-card.rules ]; then
     /usr/bin/udevadm trigger --subsystem-match=sound --action=add
 fi

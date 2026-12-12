@@ -18,16 +18,17 @@ if [ -r "$settings" ]; then
     IFS= read -r user < "$settings"
 else
     user=$(awk -F: '$3 == 1000 { print $1; exit }' /etc/passwd)
-    [ -n "$user" ] || exit 0
 fi
-case "$user" in ''|-*|*[!a-zA-Z0-9_.-]*) fail 'Invalid login name.' ;; esac
-uid=$(id -u "$user") || fail "Unknown user $user."
-gid=$(id -g "$user")
-[ "$uid" -ne 0 ] || fail 'Choose a regular user.'
-install -d -m 0755 /run/user
-install -d -m 0700 -o "$uid" -g "$gid" "/run/user/$uid"
+if [ -n "$user" ]; then
+    case "$user" in -*|*[!a-zA-Z0-9_.-]*) fail 'Invalid login name.' ;; esac
+    uid=$(id -u "$user") || fail "Unknown user $user."
+    gid=$(id -g "$user")
+    [ "$uid" -ne 0 ] || fail 'Choose a regular user.'
+    install -d -m 0755 /run/user
+    install -d -m 0700 -o "$uid" -g "$gid" "/run/user/$uid"
+fi
 
-if [ ! -x /usr/bin/udevadm ] || [ ! -x /usr/bin/seatd ]; then
+if [ ! -x /usr/bin/udevadm ]; then
     if [ -r "$settings" ] && [ -x /usr/sbin/lunarix-desktop-start ]; then
         exec /usr/sbin/lunarix-desktop-start
     fi
@@ -36,16 +37,18 @@ fi
 
 exec 9>/run/desktop-seat.lock
 flock -x 9
-if [ -S /run/seatd.sock ] && [ "$(stat -c '%u' /run/seatd.sock)" != "$uid" ]; then
+if [ -n "$user" ] && [ -S /run/seatd.sock ] && [ "$(stat -c '%u' /run/seatd.sock)" != "$uid" ]; then
     fail 'The active seatd socket belongs to a different user.'
 fi
 
 install -d -m 0755 /var/log /run/udev/rules.d
-printf 'SUBSYSTEM=="drm", KERNEL=="renderD*", OWNER="%s", MODE="0660"\n' "$uid" \
-    > /run/udev/rules.d/99-local-render.rules
-if [ -r /usr/lib/udev/rules.d/81-audio-drivers.rules ]; then
-    printf 'SUBSYSTEM=="sound", OWNER="%s", MODE="0660"\n' "$uid" \
-        > /run/udev/rules.d/99-local-sound.rules
+if [ -n "$user" ]; then
+    printf 'SUBSYSTEM=="drm", KERNEL=="renderD*", OWNER="%s", MODE="0660"\n' "$uid" \
+        > /run/udev/rules.d/99-local-render.rules
+    if [ -r /usr/lib/udev/rules.d/81-audio-drivers.rules ]; then
+        printf 'SUBSYSTEM=="sound", OWNER="%s", MODE="0660"\n' "$uid" \
+            > /run/udev/rules.d/99-local-sound.rules
+    fi
 fi
 install -d -m 1777 /dev/shm
 if ! mountpoint -q /dev/shm; then
@@ -53,7 +56,15 @@ if ! mountpoint -q /dev/shm; then
 fi
 run=/usr/lib/lunarix/desktop/run
 if [ ! -S /run/udev/control ]; then
-    "$run" udevd --daemon 9>&-
+    if [ -x /usr/sbin/udevd ]; then
+        /usr/sbin/udevd --daemon --pidfile=/run/udev/eudev.pid 9>&-
+    else
+        "$run" udevd --daemon 9>&-
+    fi
+elif [ -x /usr/sbin/udevd ] && [ ! -s /run/udev/eudev.pid ]; then
+    # The older daemon uses a different control protocol.
+    printf '%s\n' 'Restart to switch to eudev.' >&2
+    exit 0
 else
     /usr/bin/udevadm control --reload-rules
 fi
@@ -67,6 +78,8 @@ if [ -r /usr/lib/udev/rules.d/78-sound-card.rules ]; then
     /usr/bin/udevadm trigger --subsystem-match=sound --action=add
 fi
 /usr/bin/udevadm settle --timeout=10
+
+[ -n "$user" ] && [ -x /usr/bin/seatd ] || exit 0
 
 if [ ! -S /run/seatd.sock ]; then
     setsid /usr/bin/seatd -u "$user" </dev/null >>/var/log/seatd.log 2>&1 9>&- &

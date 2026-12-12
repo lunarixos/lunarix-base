@@ -21,6 +21,9 @@ if [ -r /etc/vconsole.conf ]; then
     fi
 fi
 ip link set lo up
+if [ -x /usr/libexec/nvidia-load ]; then
+    /usr/libexec/nvidia-load || echo 'NVIDIA driver setup failed. Check dmesg.' >&2
+fi
 for list in /etc/modules-load.d/*.conf; do
     [ -f "$list" ] || continue
     while read -r module rest; do
